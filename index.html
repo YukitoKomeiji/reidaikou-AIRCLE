@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>エアクル計上料金＆手数料 計算</title>
+  <style>
+    :root{
+      --radius:14px;
+      --gap:14px;
+      --shadow:0 8px 24px rgba(0,0,0,.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:#f6f7fb; color:#111;
+      font-family: system-ui, -apple-system, "Helvetica Neue", Arial, "Noto Sans JP", sans-serif;
+      line-height:1.6;
+    }
+    header{ padding:22px 16px 8px; text-align:center }
+    header h1{ margin:.1em 0; font-size:1.2rem; font-weight:800 }
+    header p{ margin:0; color:#666; font-size:.92rem }
+    main{ max-width:720px; margin:0 auto; padding:16px; display:grid; gap:var(--gap) }
+    .card{
+      background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:16px;
+    }
+    h2{ margin:.2em 0 .6em; font-size:1.05rem }
+    .field{ display:flex; flex-direction:column; gap:8px }
+    label{ font-weight:700; font-size:.95rem }
+    input[type="text"], input[type="number"]{
+      width:100%; font-size:1.1rem; padding:14px 14px;
+      border:1px solid #ddd; border-radius:12px; outline:none; background:#fff;
+    }
+    input:focus{ border-color:#6a8cff; box-shadow:0 0 0 3px rgba(106,140,255,.18) }
+    .help{ color:#6a8cff; font-size:.86rem }
+    .row{ display:grid; gap:10px }
+    .totals{ display:grid; gap:10px; margin-top:6px }
+    .total-line{
+      display:flex; justify-content:space-between; align-items:flex-end;
+      padding:12px; border-radius:12px; background:#fafafe; border:1px dashed #e6e7f2
+    }
+    .total-line .label{ color:#444 }
+    .total-line .value{ font-weight:800; font-size:1.2rem }
+    .accent{ background:#101828; color:#fff; border:none }
+    .accent .label{ color:#e3e7ff }
+    .muted{ color:#666; font-size:.9rem }
+    .stack{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px }
+    .btn{ appearance:none; border:none; cursor:pointer; border-radius:10px; padding:10px 14px; font-weight:700 }
+    .btn.primary{ background:#6a8cff; color:#fff }
+    .btn.secondary{ background:#eee; color:#333 }
+    .right{ text-align:right }
+    .small{ font-size:.85rem }
+    .pill{ display:inline-block; padding:4px 8px; border-radius:999px; background:#eef1ff; color:#334; font-size:.8rem }
+    footer{ text-align:center; color:#888; font-size:.8rem; padding:10px 0 24px }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>エアクル 計上料金 & 手数料 計算</h1>
+    <p class="muted">エアクル画面に表示の料金を入れるだけ。計上料金と手数料を自動算出します。</p>
+  </header>
+
+  <main>
+    <!-- 入力 -->
+    <section class="card">
+      <h2>① エアクル料金の入力</h2>
+      <div class="row">
+        <div class="field">
+          <label for="aircleAmount">エアクル料金（円）</label>
+          <input id="aircleAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="例）12,340" />
+          <div class="muted small">※カンマ・空白は自動で無視します。半角数字でOK。</div>
+        </div>
+      </div>
+      <div class="stack">
+        <button id="fillDemo" class="btn secondary">テスト値を入れる</button>
+        <button id="reset" class="btn secondary">クリア</button>
+      </div>
+    </section>
+
+    <!-- 結果 -->
+    <section class="card">
+      <h2>② 計算結果</h2>
+      <div class="totals">
+        <div class="total-line">
+          <div class="label">エアクル料金（入力）</div>
+          <div class="value" id="dispAircle">¥0</div>
+        </div>
+        <div class="total-line accent">
+          <div class="label">計上料金（= エアクル料金 × 85% を<strong>100円単位で繰り上げ</strong>）</div>
+          <div class="value" id="recognized">¥0</div>
+        </div>
+        <div class="total-line">
+          <div class="label">手数料（= エアクル料金 − 計上料金）</div>
+          <div class="value" id="fee">¥0</div>
+        </div>
+      </div>
+      <div class="right small muted" style="margin-top:8px">
+        <span class="pill" id="memoChip">メモなし</span>
+      </div>
+      <div class="stack">
+        <button id="copyLine" class="btn primary">結果をコピー（計上/手数料）</button>
+        <button id="setMemo" class="btn secondary">メモを付ける</button>
+      </div>
+      <p class="small muted" style="margin-top:6px">
+        算式：<span class="help">計上料金 = ceil( エアクル料金 × 0.85, 100円 )</span>、手数料 = エアクル料金 − 計上料金
+      </p>
+    </section>
+
+    <!-- 補足 -->
+    <section class="card">
+      <h2>使い方のメモ</h2>
+      <ul class="small">
+        <li>「エアクル料金」を入力すると自動で計算されます。</li>
+        <li>計上料金は<strong>100円単位の繰り上げ</strong>（例：8,501→8,600）で算出します。</li>
+        <li>最後に押した値は端末に保存され、次回も復元されます。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>© 2025 レイ運転代行 | 計算ロジック固定：85%→100円繰り上げ</footer>
+
+  <script>
+    // --- ユーティリティ ---
+    const el = (id)=>document.getElementById(id);
+    const fmtJPY = (n)=> new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n||0);
+    const onlyDigits = (s)=> (s||'').toString().replace(/[^\d]/g,''); // 非数字を除去
+    const ceilToUnit = (value, unit=100)=>{
+      if(!isFinite(value) || value<=0) return 0;
+      return Math.ceil(value / unit) * unit;
+    };
+
+    // --- 要素 ---
+    const $aircle = el('aircleAmount');
+    const $dispAircle = el('dispAircle');
+    const $recognized = el('recognized');
+    const $fee = el('fee');
+    const $memoChip = el('memoChip');
+
+    // --- localStorage key ---
+    const LS_KEY = 'aircle_calc_simple_v1';
+    const LS_MEMO = 'aircle_calc_simple_memo_v1';
+
+    // --- 計算 ---
+    function recalc(){
+      const raw = onlyDigits($aircle.value);
+      const aircle = +raw || 0;
+
+      const recognized = ceilToUnit(aircle * 0.85, 100); // 100円単位で繰上げ
+      const fee = Math.max(0, aircle - recognized);
+
+      // 表示
+      $dispAircle.textContent = fmtJPY(aircle);
+      $recognized.textContent = fmtJPY(recognized);
+      $fee.textContent = fmtJPY(fee);
+
+      // 保存
+      localStorage.setItem(LS_KEY, String(aircle));
+    }
+
+    // --- メモ ---
+    function setMemo(){
+      const current = localStorage.getItem(LS_MEMO) || '';
+      const v = prompt('メモを入力（任意）', current || '');
+      if(v===null) return;
+      localStorage.setItem(LS_MEMO, v);
+      $memoChip.textContent = v ? ('メモ：' + v) : 'メモなし';
+    }
+
+    // --- イベント ---
+    $aircle.addEventListener('input', ()=>{ 
+      // 入力中も見た目はフォーマットしたい場合はここで整形しても良い
+      recalc(); 
+    });
+
+    el('fillDemo').addEventListener('click', ()=>{
+      $aircle.value = '12,340';
+      recalc();
+    });
+
+    el('reset').addEventListener('click', ()=>{
+      $aircle.value = '';
+      recalc();
+    });
+
+    el('copyLine').addEventListener('click', async ()=>{
+      const aircle = el('dispAircle').textContent;
+      const rec = el('recognized').textContent;
+      const fee = el('fee').textContent;
+      const memo = localStorage.getItem(LS_MEMO) || '';
+      const text = `エアクル料金: ${aircle}\n計上料金(85%→100円繰上げ): ${rec}\n手数料: ${fee}${memo?`\nメモ: ${memo}`:''}`;
+      try{
+        await navigator.clipboard.writeText(text);
+        alert('結果をコピーしました。');
+      }catch(e){
+        alert('コピーできませんでした。手動で選択してコピーしてください。');
+      }
+    });
+
+    el('setMemo').addEventListener('click', setMemo);
+
+    // --- 初期化 ---
+    (function init(){
+      // 前回値の復元
+      const saved = localStorage.getItem(LS_KEY);
+      if(saved){
+        $aircle.value = Number(saved).toLocaleString('ja-JP');
+      }
+      const memo = localStorage.getItem(LS_MEMO) || '';
+      $memoChip.textContent = memo ? ('メモ：' + memo) : 'メモなし';
+      recalc();
+    })();
+  </script>
+</body>
+</html>
